@@ -8,6 +8,27 @@ What each macpilot release brings, newest first.
      public README). Then ### Highlights, ### Changed (what an existing user may notice),
      ### Fixed, ### Known limits as needed. User-facing only: no internal issue numbers, no paths. -->
 
+## 1.1.1 — 2026-12-13
+
+Agents can resume scenarios at the right step, detect incomplete typing and avoid launching a second instance after a timeout.
+
+### Changed
+- CLI and MCP now count every scenario entry, including `set`, starting at 1. Keep the original
+  scenario when resuming. For example, with `[set, type, expect]`, `from=3` applies the defaults
+  and runs only the check. Recalculate saved positions if you previously skipped `set` entries.
+- If a readable field does not show the expected edit, `type` stops the scenario with
+  `landed: false`. Check the field before typing again. If the original value was unreadable,
+  delivery remains unverified and `landed` is absent.
+
+### Fixed
+- Invalid resume positions and scenarios with no remaining action now return `usage`.
+  Explicit options override defaults even when the spellings differ, such as `window_id`
+  and `window-id`. Using both spellings in one object is rejected.
+- A late launch or a timeout waiting for the first window now reports `retry: unsafe`.
+  Check the returned PID when available before starting another instance.
+- A wait targeting a process that has already exited reports `app_not_found` immediately.
+- Failed sensitive typing steps omit diagnostics that could expose a partially entered value.
+
 ## 1.1.0 — 2026-11-22
 
 Companion mode (preview): ask in plain words in a floating panel and watch an agent drive your Mac, step by step.

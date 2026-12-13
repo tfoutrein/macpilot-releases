@@ -8,6 +8,27 @@ What each macpilot release brings, newest first.
      public README). Then ### Highlights, ### Changed (what an existing user may notice),
      ### Fixed, ### Known limits as needed. User-facing only: no internal issue numbers, no paths. -->
 
+## 1.1.2 — 2026-12-13
+
+MCP clients can now cancel a running or queued tool call and set a time limit for an entire scenario.
+
+### Highlights
+- The server answers `ping` and processes `notifications/cancelled` while a tool runs.
+  Send the original request ID on the same connection. Cancellation removes a queued call
+  or stops the running tool and its remaining steps. An accepted cancellation suppresses
+  the call's reply. Tools still execute one at a time per connection.
+- Set `timeout` on MCP `run` to cover queue time, startup and all steps together.
+  The budget is 1 to 900,000 milliseconds and defaults to 15 minutes. Individual step
+  timeouts still apply within that budget.
+
+### Changed
+- Other MCP `timeout` and `wait_ms` values and scenario sleep durations must be whole
+  milliseconds from 0 to 900,000. Outside companion mode, the standalone `wait` watchdog
+  allows one extra second for startup and the final check.
+- A call that expires in the queue reports `not_delivered`. A timeout during execution can
+  report `delivery_uncertain`. After cancellation or uncertain delivery, check the target
+  before retrying. Stopping a tool cannot undo an action the application already received.
+
 ## 1.1.1 — 2026-12-13
 
 Agents can resume scenarios at the right step, detect incomplete typing and avoid launching a second instance after a timeout.

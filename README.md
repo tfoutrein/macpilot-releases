@@ -10,7 +10,7 @@ This repository only distributes the binaries. It contains no source code.
 <!-- releases:begin -->
 ## Releases
 
-Latest: **1.1.1** (2026-12-13). Agents can resume scenarios at the right step, detect incomplete typing and avoid launching a second instance after a timeout.
+Latest: **1.1.2** (2026-12-13). MCP clients can now cancel a running or queued tool call and set a time limit for an entire scenario.
 
 - What each version brings: [CHANGELOG.md](CHANGELOG.md).
 - Notes and downloads: [Releases](https://github.com/tfoutrein/macpilot-releases/releases).
@@ -33,7 +33,7 @@ macpilot doctor
 Or by hand:
 
 ```sh
-V=1.1.1
+V=1.1.2
 cd "$(mktemp -d)"
 curl -fsSLO "https://github.com/tfoutrein/macpilot-releases/releases/download/v$V/macpilot-$V-universal.tar.gz"
 curl -fsSLO "https://github.com/tfoutrein/macpilot-releases/releases/download/v$V/macpilot-$V-universal.tar.gz.sha256"

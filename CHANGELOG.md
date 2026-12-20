@@ -8,6 +8,42 @@ What each macpilot release brings, newest first.
      public README). Then ### Highlights, ### Changed (what an existing user may notice),
      ### Fixed, ### Known limits as needed. User-facing only: no internal issue numbers, no paths. -->
 
+## 1.2.0 — 2026-12-20
+
+Several agents can now share one app safely, and window targeting, captures and OCR fail clearly instead of acting on the wrong window or hanging.
+
+### Highlights
+- **Several agents on one app**: each agent keeps its own snapshot history and refs, so
+  `snapshot --diff`, `run` and `--observe` no longer see another agent's changes. The first write
+  reserves the process until the command or scenario ends; another agent writing to the same
+  target gets `user_busy` with `details.kind=target_busy` and `delivery=not_delivered`. Read the
+  state again before resuming. An unknown ref blocks the action and asks for a new snapshot.
+- **Sensitive MCP scenarios**: `sensitive: true` on an action or in `set` protects the whole MCP
+  `run` call, resumes included. A misplaced or invalid marker blocks the call before anything is sent.
+- **Faster waits**: after a first failed check, `wait` listens to the target's accessibility
+  notifications instead of polling blindly, and `wait`/`expect` reuse unchanged refs. Every check
+  still reads the real value in the app.
+
+### Changed
+- Targeted views refuse to publish refs when the window changed while being read:
+  `refused` with `details.kind=stale_window` (or `stale_ocr` during text recognition).
+  A Quartz read that cannot be trusted gives `refused` with `details.kind=quartz_unavailable`
+  and `not_delivered`, before any write or click.
+- A window that macOS still lists but that does not answer in time reports `timeout` with
+  `snapshot_incomplete` or `app_unresponsive`; a closed or foreign window keeps `not_found`.
+  A wait that fails on a frozen app no longer retries reads or captures on it.
+- Captures and OCR queue across processes (one ScreenCaptureKit access at a time per user),
+  with at most ten seconds per attempt. A blocked text recognition exits with `timeout`,
+  `vision_timeout` and `not_delivered`; while the model is prepared again in the background,
+  OCR commands answer `vision_warming`. No click is replayed.
+- Coordinates taken from a capture keep its window and frame; native pixels follow the density
+  of the target screen. Before an OCR click, Mac Pilot checks the window and the text pixels again.
+
+### Fixed
+- A small auxiliary window no longer wins over the main window when the document is minimized
+  (capture, failure report, OCR and recording).
+- Window sorting and targeted views make fewer accessibility and Quartz reads.
+
 ## 1.1.2 — 2026-12-13
 
 MCP clients can now cancel a running or queued tool call and set a time limit for an entire scenario.

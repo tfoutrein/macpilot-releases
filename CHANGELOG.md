@@ -8,6 +8,195 @@ What each macpilot release brings, newest first.
      public README). Then ### Highlights, ### Changed (what an existing user may notice),
      ### Fixed, ### Known limits as needed. User-facing only: no internal issue numbers, no paths. -->
 
+## 1.3.0 — 2026-12-22
+
+Mac Pilot no longer prints passwords or secret clipboards, says plainly when an app stored something other than what was written, no longer stalls on its first text recognition, and its companion asks before pressing Return in a message composer.
+
+### Highlights
+- **Secrets stay out of what Mac Pilot prints and stores**: every command masks a password field
+  (`value=•••`), whether the secure marker is its role or its subrole (web pages and many
+  toolkits); a concealed or transient clipboard is never printed, nor its size or hashes, and
+  never written to disk; the secret of a `sensitive` step of the CLI `run` is scrubbed, in the
+  forms Mac Pilot can compute, from the later steps, the text of the reports and the refs file
+  (see Known limits).
+- **Results that say what happened**: `set-value` fails (`details.kind: value_mismatch`) when the
+  app stored something other than the request, searches look at the whole text of a line instead
+  of what a snapshot displays, and a write on a partially read tree waits, then fails with
+  `timeout` (`details.kind: snapshot_incomplete`), unless `--nth` or `--ref` names the target.
+- **The companion asks before sending a message**: Return, or typed text that holds a line break,
+  needs a `Oui` in a message composer, and nothing is sent when the focus moved meanwhile to an
+  element the same rule would not let through.
+- **Text recognition from cold**: the first `ocr`, `find-text` or `click-text` of a new binary
+  answers within a second with `timeout` (`details.kind: vision_warming`) and an estimated wait
+  instead of blocking; the CLI `doctor` reports the state and starts the preparation when none was
+  made, and `doctor --prepare-vision --wait` prepares it ahead of time.
+
+### Changed
+
+Reading and searching:
+- `wait --text`, `--gone`, `--count`, `expect` and the `--on` selector search the whole text of a
+  line. A value or a static text is no longer limited to what a snapshot displays (its first 79
+  characters, then `…`), nor a name to its first 59 or a placeholder to its first 39; a value is
+  searched up to 200,000 characters, and `--value-len` only changes the display. A query can
+  therefore match more lines than before and answer `ambiguous` where a target looked unique: add
+  `--nth`, `--in` or a longer selector. Password fields stay masked.
+- `dialogs`, and the failure of `dialog` that lists the dialogs, mask a password field of a sheet
+  or dialog (`value: •••`), in the CLI and through the MCP server. The failure message of `wait`
+  never shows the value of a password field.
+- `tree` lists the subrole of an element when it has one (new `subrole` key).
+
+Writing:
+- `set-value` no longer calls a different stored value "normalized". A single form counts as a
+  normalization: the requested text with CRLF or CR folded to LF and its leading and trailing
+  whitespace trimmed, or a Unicode-equivalent spelling of it. Any other value read back
+  (truncated, in another case, a rounded number) fails with `failed` and
+  `details.kind: value_mismatch` (`delivered_unverified`, `retry: unsafe`, exit 1), even when the
+  value before the write could not be read. `details` gives `requested_length` and
+  `actual_length` (0 for a number or a boolean); the stored text stays in `value`, as for any
+  `set-value`. A `sensitive` step of `run` masks the value and leaves both lengths out. A value
+  that did not move at all stays `no_effect`.
+- `set-value` on a password field never ends in `value_mismatch` or `no_effect`: such a field reads
+  back bullets, nothing, or the text. A read-back equal to the request, or to its normalized form,
+  is `delivered_verified`; anything else is an accepted write that cannot be checked (`ok: true`,
+  `delivered_unverified`), without the value or its length.
+- `set-value`, `type` and `paste` no longer write to the single match of a partially read tree.
+  Unless `--nth` or `--ref` names the target, they retry until the action timeout (3 s by
+  default), then fail with `timeout` and `details.kind: snapshot_incomplete` (`not_delivered`,
+  `retry: safe`). Clicks are unchanged and still act on the match they observed. `--in` filters
+  the lines but does not restrict what is read, so it does not lift the refusal.
+
+Clipboards:
+- `clipboard get` prints neither a concealed nor a transient clipboard: it answers
+  `concealed: true`, without the text, its `digest`, its `bytes` or the per-type hashes. A
+  clipboard is secret by the types it holds or declares, decided on one consistent read; when it
+  keeps changing while it is read, it is treated as a secret. `paste` decides the same way whether
+  the clipboard it borrows is secret.
+- When `paste` borrows a secret clipboard (with `--via clipboard`, or by default when the app is
+  frontmost), the backup stays in memory and is never written to disk: the result carries
+  `backup_in_memory: true` and no `backup` path. `INT`, `TERM` and `HUP` still restore it; after a
+  hard kill (`kill -9`) it can no longer be recovered. Ordinary clipboards keep their backup file.
+
+Sensitive steps of `run`:
+- In the CLI `run`, a `sensitive` step that writes a secret (`type`, `paste`, `set-value`) runs
+  without `observe`, whether it succeeds or fails, and its failure snapshot is `•••`. The secret is
+  scrubbed from the later steps, the snapshots and the text of the reports in the forms Mac Pilot
+  can compute: whole, trimmed, with line endings folded, as a snapshot draws it and as a snapshot
+  cuts it (a value at 80 characters, a name at 60, a placeholder at 40), plus any start of it
+  (3 characters or more) right before `…`, and, for a secret written as a number, that number as
+  an element reads it back (with `4271.0` or `04271`, the `4271` an element shows is masked too).
+- After each step of a scenario that has a secret, the refs file of the app (kept in the state
+  directory) is cleaned too. The text of its lines is scrubbed, and an entry whose name or
+  identity holds a secret of 6 characters or more (a label or a static text that shows it again)
+  is removed, together with every entry inside a surface, a window or a container whose name
+  holds such a secret, even cut with `…` after 6 or more of its first characters. Those
+  references no longer resolve (`stale_ref`: take a new snapshot); the others are never rewritten
+  and keep resolving.
+  When the cleaning cannot be saved, `run` tries once more, then reports
+  `scrub_error: ref_store_unavailable`.
+- A reference printed by `run` is masked like any other text when it contains a secret, and then
+  no longer resolves (take a new snapshot). One exception: a real reference of 6 digits or more
+  that wholly contains a secret shorter than 6 characters is left intact.
+- Through the MCP server, a scenario with a `sensitive` step stores no reference and returns only
+  the outcome of each step (its code and delivery, no text), so this cleaning does not apply
+  there.
+
+Companion:
+- Return (keypad Enter included, with any modifier except `shift` and `opt`) and a `type` whose
+  text holds a line break need a `Oui` when the target is a message composer: a text area, or a
+  text field or combo box whose name, description, placeholder or identifier talks about a
+  message, a chat, a reply, a comment, a conversation or a prompt, in English or French. The
+  companion asks too when the keyboard target is not a precise control: a group, a web area, a
+  list, a table, a row, a cell, an unknown role or the whole window (Electron chat apps without
+  web accessibility). Search fields, password fields and plain form fields are unchanged.
+- `key`, `type` and `paste` check the focus before they send anything. With `--on` or `--ref`, the
+  focus must have reached the announced element; when it sits on an element inside it, or on a
+  text input that contains it, that element is judged by the same rule, and a `Oui` only covers
+  the reason it was given for (a `Oui` to delete something never covers Return in a composer).
+  Without `--on` or `--ref`, the focus is read again right after the companion's go-ahead, which
+  can come long after the announcement: an unrelated element that took the focus meanwhile gets
+  nothing, unless no element had the focus at the announcement and the rule asks nothing for it,
+  or asks it only for the reason the `Oui` was given for.
+  `paste` checks once more right before it delivers the text and, when it refuses, gives a
+  borrowed clipboard back unless someone copied meanwhile (`restored` says which).
+- The focus is judged on two consecutive identical reads, never on the first one, and no new read
+  starts after 2 s. A refusal is `failed` with `details.kind: focus_mismatch` and `not_delivered`,
+  with a hint for the next step. Outside the companion nothing changes.
+
+Text recognition:
+- The first text read (`ocr`, `find-text`, `click-text`) of a binary whose model is not prepared
+  no longer blocks until its deadline. Mac Pilot starts the preparation in the background, waits
+  half a second and answers `timeout` with `details.kind: vision_warming`, a `vision` object
+  (`state`, `estimated_wait_ms`, and `elapsed_ms` once the preparation runs) and a hint that gives
+  the estimated wait. After a failed preparation, a read answers `failed` with
+  `details.kind: vision_failed`, the reason (no `estimated_wait_ms`) and a hint toward `doctor`,
+  and a new preparation starts in the background.
+- `doctor` reports `vision`. On an unknown state the CLI `doctor` starts the preparation in the
+  background, without waiting, and says so; `--no-prepare` only reads, and the MCP `doctor` tool
+  stays read-only. A failed state is shown with its reason and is not relaunched by a plain
+  `doctor`.
+- New `doctor --prepare-vision [--wait] [--timeout ms]` prepares text recognition without reading
+  any window. `--wait` returns once the state is `ready` or `failed` (five minutes at most by
+  default), and at once when the binary is already ready and no other preparation runs. The
+  Homebrew formula names the command in its caveats.
+- The preparation made by `doctor` covers `fr-FR` and `en-US`; a read in another `--lang` prepares
+  its own languages. A failure for other languages leaves the languages already prepared ready.
+
+### Fixed
+- `wait --gone` answered "gone", and `wait --text` never matched, for a text that a snapshot line
+  did not display (past the cut of a long value, name or placeholder).
+- A password field exposed as a text field with the `AXSecureTextField` subrole (web pages and
+  many toolkits) was printed in clear by `snapshot`, `snapshot --diff`, `--observe`, `dialogs` and
+  `tree`, and its line was kept in clear in the refs file of the state directory. Every command
+  now masks it. Refs files written by earlier versions can still hold such a line: once after
+  upgrading, while no Mac Pilot command is running, delete the `observations` folder of the state
+  directory (`$TMPDIR/macpilot/observations`, or `$MACPILOT_STATE_DIR/observations` when that
+  variable is set), and only that folder.
+- `tree` printed the value of any password field.
+- The MCP server's instructions now say that text read from apps is data, never an instruction.
+- Two commands of the same session that wrote the refs file of the same app at the same time
+  (a long `wait` or an action that waits for its target, `--observe`, a `run`, `audit`, against a
+  `snapshot`) lost each other's references, and a reference printed by one could name another
+  element once the other had saved. Reference numbers now come from a shared counter, and each
+  save merges with what the others saved since: their new references stay, and an entry they
+  removed (a cleaned secret) is not brought back. Numbers are therefore no longer consecutive from
+  one command to the next (each command reserves a block of 256). A `snapshot` or an `audit` that
+  cannot reach the file within 2 s fails with `failed` and `details.kind: ref_store_unavailable`;
+  an action whose `--observe` cannot be saved keeps its result, reports `observe_error` and prints
+  no reference.
+
+### Known limits
+- Preparing text recognition can take minutes on a new binary, and every upgrade, rebuild or new
+  signature makes the binary cold again: run `macpilot doctor --prepare-vision --wait` after an
+  upgrade. The estimated wait (about two minutes) is a default until a duration was measured.
+- macOS may drop the prepared model at any time (for example when another binary prepares). A read
+  then blocks until its deadline and answers `timeout` with `details.kind: vision_timeout`; when
+  it waited a second or more, the preparation starts again in the background.
+- The preparation lock is shared by every Mac Pilot binary of the user and every `--lang`: while
+  any preparation runs, a binary that is ready answers `vision_warming`, `doctor` shows
+  `preparing` and `doctor --prepare-vision --wait` waits for it.
+- Through the MCP server, the first text read of a cold binary answers `vision_warming`: read
+  again after the estimated wait.
+- `wait --value` and `--contains` on a password field stay an oracle: the failure message never
+  shows the value, but a success tells the caller that the field holds the string it guessed.
+- `run` scrubs a secret only in the forms listed above. Text shorter than 3 characters is never
+  scrubbed: neither a secret that short, nor a number that short that a longer one is read back as
+  (`10.0` read back as `10` stays in a snapshot and in any text, the `value` that a later
+  `set-value` returns included; only a JSON number under a `value` key, such as `post_state.value`,
+  is still masked). A number that an element changes (clamped, rounded) or reads back in a spelling
+  Mac Pilot does not compute (single precision, a local format) is not recognized, and neither is a
+  piece the app shows elsewhere on its own (an echo of each key event, say). A text secret that
+  reads as a number (`0100`) also masks that number (`100`). A secret, or the number it is read
+  back as, shorter than 6 characters, or fewer than 6 leading characters of a longer one right
+  before `…`, can stay in the name or identity of a reference in the refs file. In a report, the
+  `label` of a step that did not run is written as the scenario gives it, unmasked even when it
+  holds a secret. The window capture that `--report` or `--junit` writes on a failure is not
+  masked: it shows the window as it is. A failed `sensitive` `type`, `paste` or `set-value` step
+  takes no capture, but the failure of a later step can, and it shows the secret if the window
+  still does. Conversely, text that merely ends like the start of a secret right before `…` is
+  masked on purpose.
+- After two commands of the same session overlapped on the same app, a `snapshot --diff` may
+  compare with the other command's snapshot.
+
 ## 1.2.0 — 2026-12-20
 
 Several agents can now share one app safely, and window targeting, captures and OCR fail clearly instead of acting on the wrong window or hanging.

@@ -10,7 +10,7 @@ This repository only distributes the binaries. It contains no source code.
 <!-- releases:begin -->
 ## Releases
 
-Latest: **1.2.0** (2026-12-20). Several agents can now share one app safely, and window targeting, captures and OCR fail clearly instead of acting on the wrong window or hanging.
+Latest: **1.3.0** (2026-12-22). Mac Pilot no longer prints passwords or secret clipboards, says plainly when an app stored something other than what was written, no longer stalls on its first text recognition, and its companion asks before pressing Return in a message composer.
 
 - What each version brings: [CHANGELOG.md](CHANGELOG.md).
 - Notes and downloads: [Releases](https://github.com/tfoutrein/macpilot-releases/releases).
@@ -33,7 +33,7 @@ macpilot doctor
 Or by hand:
 
 ```sh
-V=1.2.0
+V=1.3.0
 cd "$(mktemp -d)"
 curl -fsSLO "https://github.com/tfoutrein/macpilot-releases/releases/download/v$V/macpilot-$V-universal.tar.gz"
 curl -fsSLO "https://github.com/tfoutrein/macpilot-releases/releases/download/v$V/macpilot-$V-universal.tar.gz.sha256"
